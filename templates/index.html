@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transportation Management System</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background: linear-gradient(135deg, #71b7e6, #9b59b6);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .tabs {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        .tab {
+            padding: 12px 25px;
+            margin: 0 5px;
+            background: #3498db;
+            color: white;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .tab:hover, .tab.active {
+            background: #2980b9;
+        }
+        .section {
+            display: none;
+        }
+        .section.active {
+            display: block;
+        }
+        form {
+            display: grid;
+            gap: 15px;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        input, select {
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+        button {
+            padding: 12px;
+            background: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.1em;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: #27ae60;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        th, td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        th {
+            background: #3498db;
+            color: white;
+        }
+        tr:hover {
+            background: #f9f9f9;
+        }
+        .action-btn {
+            padding: 8px 15px;
+            margin: 0 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+        .edit-btn {
+            background: #f1c40f;
+            color: white;
+        }
+        .delete-btn {
+            background: #e74c3c;
+            color: white;
+        }
+        #map {
+            height: 300px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        .map-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr auto;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .trip-card {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        .trip-card h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+        }
+        .trip-card p {
+            margin: 5px 0;
+        }
+        .trip-card .highlight {
+            font-weight: bold;
+            color: #3498db;
+        }
+        @media (max-width: 600px) {
+            .container {
+                padding: 15px;
+            }
+            h1 {
+                font-size: 1.8em;
+            }
+            .tab {
+                padding: 10px 15px;
+                font-size: 0.9em;
+            }
+            .map-controls {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Transportation Management System</h1>
+        <div class="tabs">
+            <div class="tab active" onclick="showSection('vehicles')">Vehicles</div>
+            <div class="tab" onclick="showSection('drivers')">Drivers</div>
+            <div class="tab" onclick="showSection('trips')">Trips</div>
+        </div>
+
+        <!-- Vehicles Section -->
+        <div id="vehicles" class="section active">
+            <form id="vehicle-form">
+                <input type="text" id="plate_number" placeholder="Plate Number" required>
+                <input type="text" id="model" placeholder="Model" required>
+                <input type="number" id="capacity" placeholder="Capacity" required>
+                <button type="submit">Add Vehicle</button>
+            </form>
+            <table id="vehicle-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Plate Number</th>
+                        <th>Model</th>
+                        <th>Capacity</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Drivers Section -->
+        <div id="drivers" class="section">
+            <form id="driver-form">
+                <input type="text" id="driver_name" placeholder="Name" required>
+                <input type="text" id="license_number" placeholder="License Number" required>
+                <button type="submit">Add Driver</button>
+            </form>
+            <table id="driver-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>License Number</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Trips Section -->
+        <div id="trips" class="section">
+            <div class="map-controls">
+                <select id="map_vehicle_id">
+                    <option value="">Select Vehicle</option>
+                </select>
+                <input type="text" id="pickup_place" placeholder="Pickup Place (e.g., MG Road, Bangalore)">
+                <input type="text" id="dest_place" placeholder="Destination Place (e.g., Koramangala, Bangalore)">
+                <button onclick="calculateTrip()">Calculate Trip</button>
+            </div>
+            <div id="map"></div>
+            <div id="trip_details"></div>
+            <form id="trip-form">
+                <select id="trip_vehicle_id" required>
+                    <option value="">Select Vehicle</option>
+                </select>
+                <select id="trip_driver_id" required>
+                    <option value="">Select Driver</option>
+                </select>
+                <input type="text" id="destination" placeholder="Destination" required>
+                <input type="datetime-local" id="departure_time" required>
+                <select id="status" required>
+                    <option value="Scheduled">Scheduled</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Completed">Completed</option>
+                </select>
+                <button type="submit">Add Trip</button>
+            </form>
+            <table id="trip-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Vehicle</th>
+                        <th>Driver</th>
+                        <th>Destination</th>
+                        <th>Departure Time</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Tab Navigation
+        function showSection(sectionId) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            document.querySelector(`.tab[onclick="showSection('${sectionId}')"]`).classList.add('active');
+            if (sectionId === 'vehicles') fetchVehicles();
+            else if (sectionId === 'drivers') fetchDrivers();
+            else if (sectionId === 'trips') { 
+                fetchVehiclesForTrips(); 
+                fetchDriversForTrips(); 
+                fetchTrips(); 
+                initMap();
+            }
+        }
+
+        // Initialize Leaflet Map
+        let map;
+        function initMap() {
+            if (map) map.remove(); // Remove existing map if any
+            map = L.map('map').setView([12.9716, 77.5946], 12); // Default center (Bangalore)
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+            updateMapMarkers();
+        }
+
+        // Update Map Markers with Vehicle Locations
+        async function updateMapMarkers() {
+            const response = await fetch('/api/vehicles');
+            const vehicles = await response.json();
+            const responseDrivers = await fetch('/api/drivers');
+            const drivers = await responseDrivers.json();
+
+            // Create a mapping of vehicle_id to driver_name
+            const tripsResponse = await fetch('/api/trips');
+            const trips = await tripsResponse.json();
+            const vehicleDriverMap = {};
+            trips.forEach(trip => {
+                const driver = drivers.find(d => d.id === trip.driver_id);
+                if (driver) {
+                    vehicleDriverMap[trip.vehicle_id] = driver.name;
+                }
+            });
+
+            vehicles.forEach(v => {
+                if (v.latitude !== 0 && v.longitude !== 0) {
+                    const driverName = vehicleDriverMap[v.id] || 'Unknown';
+                    const marker = L.marker([v.latitude, v.longitude], {
+                        icon: L.divIcon({
+                            className: 'vehicle-icon',
+                            html: `<div style="background: #e74c3c; color: white; padding: 5px; border-radius: 3px;">${v.plate_number}</div>`,
+                            iconSize: [100, 30]
+                        })
+                    }).addTo(map);
+                    marker.bindPopup(`Vehicle: ${v.plate_number}<br>Driver: ${driverName}`);
+                }
+            });
+        }
+
+        // Calculate Trip Details
+        async function calculateTrip() {
+            const pickupPlace = document.getElementById('pickup_place').value;
+            const destPlace = document.getElementById('dest_place').value;
+            const vehicleId = document.getElementById('map_vehicle_id').value;
+            if (!pickupPlace || !destPlace || !vehicleId) {
+                alert('Please enter pickup place, destination place, and select a vehicle');
+                return;
+            }
+            const response = await fetch('/api/calculate_trip', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pickup_place: pickupPlace, dest_place: destPlace, vehicle_id: vehicleId })
+            });
+            if (response.ok) {
+                const result = await response.json();
+                let driverInfo = result.driver ? 
+                    `<p><span class="highlight">Driver:</span> ${result.driver.name} (License: ${result.driver.license_number})</p>` : 
+                    `<p><span class="highlight">Driver:</span> Not assigned</p>`;
+                document.getElementById('trip_details').innerHTML = `
+                    <div class="trip-card">
+                        <h3>Trip Details</h3>
+                        <p><span class="highlight">Pickup:</span> ${result.pickup_place}</p>
+                        <p><span class="highlight">Destination:</span> ${result.dest_place}</p>
+                        <p><span class="highlight">Distance:</span> ${result.distance_km} km</p>
+                        <p><span class="highlight">Travel Time:</span> ${result.travel_time_minutes} minutes</p>
+                        <p><span class="highlight">Estimated Price:</span> $${result.estimated_price_usd}</p>
+                        <p><span class="highlight">Vehicle:</span> ${result.vehicle.plate_number} (${result.vehicle.model}, Capacity: ${result.vehicle.capacity})</p>
+                        ${driverInfo}
+                    </div>
+                `;
+            } else {
+                const error = await response.json();
+                alert(`Error: ${error.error}`);
+            }
+        }
+
+        // Fetch and Display Vehicles
+        async function fetchVehicles() {
+            const response = await fetch('/api/vehicles');
+            const vehicles = await response.json();
+            const tbody = document.querySelector('#vehicle-table tbody');
+            tbody.innerHTML = '';
+            vehicles.forEach(v => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${v.id}</td>
+                    <td>${v.plate_number}</td>
+                    <td>${v.model}</td>
+                    <td>${v.capacity}</td>
+                    <td>
+                        <button class="action-btn edit-btn" onclick="editVehicle(${v.id}, '${v.plate_number}', '${v.model}', ${v.capacity})">Edit</button>
+                        <button class="action-btn delete-btn" onclick="deleteVehicle(${v.id})">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Fetch and Display Drivers
+        async function fetchDrivers() {
+            const response = await fetch('/api/drivers');
+            const drivers = await response.json();
+            const tbody = document.querySelector('#driver-table tbody');
+            tbody.innerHTML = '';
+            drivers.forEach(d => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${d.id}</td>
+                    <td>${d.name}</td>
+                    <td>${d.license_number}</td>
+                    <td>
+                        <button class="action-btn edit-btn" onclick="editDriver(${d.id}, '${d.name}', '${d.license_number}')">Edit</button>
+                        <button class="action-btn delete-btn" onclick="deleteDriver(${d.id})">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Fetch Vehicles for Trip Form and Map
+        async function fetchVehiclesForTrips() {
+            const response = await fetch('/api/vehicles');
+            const vehicles = await response.json();
+            const select = document.getElementById('trip_vehicle_id');
+            const mapSelect = document.getElementById('map_vehicle_id');
+            select.innerHTML = '<option value="">Select Vehicle</option>';
+            mapSelect.innerHTML = '<option value="">Select Vehicle</option>';
+            vehicles.forEach(v => {
+                const option = document.createElement('option');
+                option.value = v.id;
+                option.textContent = v.plate_number;
+                select.appendChild(option.cloneNode(true));
+                mapSelect.appendChild(option);
+            });
+        }
+
+        // Fetch Drivers for Trip Form
+        async function fetchDriversForTrips() {
+            const response = await fetch('/api/drivers');
+            const drivers = await response.json();
+            const select = document.getElementById('trip_driver_id');
+            select.innerHTML = '<option value="">Select Driver</option>';
+            drivers.forEach(d => {
+                const option = document.createElement('option');
+                option.value = d.id;
+                option.textContent = d.name;
+                select.appendChild(option);
+            });
+        }
+
+        // Fetch and Display Trips
+        async function fetchTrips() {
+            const response = await fetch('/api/trips');
+            const trips = await response.json();
+            const tbody = document.querySelector('#trip-table tbody');
+            tbody.innerHTML = '';
+            trips.forEach(t => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${t.id}</td>
+                    <td>${t.vehicle_plate}</td>
+                    <td>${t.driver_name}</td>
+                    <td>${t.destination}</td>
+                    <td>${t.departure_time}</td>
+                    <td>${t.status}</td>
+                    <td>
+                        <button class="action-btn edit-btn" onclick="editTrip(${t.id}, ${t.vehicle_id}, ${t.driver_id}, '${t.destination}', '${t.departure_time}', '${t.status}')">Edit</button>
+                        <button class="action-btn delete-btn" onclick="deleteTrip(${t.id})">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Vehicle Form Submission
+        document.getElementById('vehicle-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const plate_number = document.getElementById('plate_number').value;
+            const model = document.getElementById('model').value;
+            const capacity = document.getElementById('capacity').value;
+            const response = await fetch('/api/vehicles', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ plate_number, model, capacity })
+            });
+            if (response.ok) {
+                fetchVehicles();
+                e.target.reset();
+            } else {
+                alert('Error adding vehicle');
+            }
+        });
+
+        // Driver Form Submission
+        document.getElementById('driver-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('driver_name').value;
+            const license_number = document.getElementById('license_number').value;
+            const response = await fetch('/api/drivers', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, license_number })
+            });
+            if (response.ok) {
+                fetchDrivers();
+                e.target.reset();
+            } else {
+                alert('Error adding driver');
+            }
+        });
+
+        // Trip Form Submission
+        document.getElementById('trip-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const vehicle_id = document.getElementById('trip_vehicle_id').value;
+            const driver_id = document.getElementById('trip_driver_id').value;
+            const destination = document.getElementById('destination').value;
+            const departure_time = document.getElementById('departure_time').value;
+            const status = document.getElementById('status').value;
+            const response = await fetch('/api/trips', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ vehicle_id, driver_id, destination, departure_time, status })
+            });
+            if (response.ok) {
+                fetchTrips();
+                e.target.reset();
+            } else {
+                alert('Error adding trip');
+            }
+        });
+
+        // Edit Vehicle
+        async function editVehicle(id, plate_number, model, capacity) {
+            const newPlate = prompt('Enter new plate number:', plate_number);
+            const newModel = prompt('Enter new model:', model);
+            const newCapacity = prompt('Enter new capacity:', capacity);
+            if (newPlate && newModel && newCapacity) {
+                const response = await fetch(`/api/vehicles/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ plate_number: newPlate, model: newModel, capacity: newCapacity })
+                });
+                if (response.ok) fetchVehicles();
+                else alert('Error updating vehicle');
+            }
+        }
+
+        // Delete Vehicle
+        async function deleteVehicle(id) {
+            if (confirm('Are you sure you want to delete this vehicle?')) {
+                const response = await fetch(`/api/vehicles/${id}`, {
+                    method: 'DELETE'
+                });
+                if (response.ok) fetchVehicles();
+                else alert('Error deleting vehicle');
+            }
+        }
+
+        // Edit Driver
+        async function editDriver(id, name, license_number) {
+            const newName = prompt('Enter new name:', name);
+            const newLicense = prompt('Enter new license number:', license_number);
+            if (newName && newLicense) {
+                const response = await fetch(`/api/drivers/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: newName, license_number: newLicense })
+                });
+                if (response.ok) fetchDrivers();
+                else alert('Error updating driver');
+            }
+        }
+
+        // Delete Driver
+        async function deleteDriver(id) {
+            if (confirm('Are you sure you want to delete this driver?')) {
+                const response = await fetch(`/api/drivers/${id}`, {
+                    method: 'DELETE'
+                });
+                if (response.ok) fetchDrivers();
+                else alert('Error deleting driver');
+            }
+        }
+
+        // Edit Trip
+        async function editTrip(id, vehicle_id, driver_id, destination, departure_time, status) {
+            const newDestination = prompt('Enter new destination:', destination);
+            const newDeparture = prompt('Enter new departure time (YYYY-MM-DDTHH:MM):', departure_time);
+            const newStatus = prompt('Enter new status (Scheduled/In Progress/Completed):', status);
+            if (newDestination && newDeparture && newStatus) {
+                const response = await fetch(`/api/trips/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ vehicle_id, driver_id, destination: newDestination, departure_time: newDeparture, status: newStatus })
+                });
+                if (response.ok) fetchTrips();
+                else alert('Error updating trip');
+            }
+        }
+
+        // Delete Trip
+        async function deleteTrip(id) {
+            if (confirm('Are you sure you want to delete this trip?')) {
+                const response = await fetch(`/api/trips/${id}`, {
+                    method: 'DELETE'
+                });
+                if (response.ok) fetchTrips();
+                else alert('Error deleting trip');
+            }
+        }
+
+        // Initial Load
+        fetchVehicles();
+    </script>
+</body>
+</html>
